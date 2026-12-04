@@ -11,4 +11,3 @@ default['zookeeper']['log4j'] = '-Dlogback.configurationFile=/etc/zookeeper/logb
 default['zookeeper']['jvmflags'] = ''
 default['zookeeper']['zoomain'] = '-Dcom.sun.management.jmxremote -Dcom.sun.management.jmxremote.local.only=false org.apache.zookeeper.server.quorum.QuorumPeerMain'
 default['zookeeper']['zoocfg'] = '/etc/zookeeper/zoo.cfg'
-
