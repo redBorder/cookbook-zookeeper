@@ -1,7 +1,7 @@
 # Cookbook:: Zookeeper
 # Resource:: config
 
-actions :add, :remove, :register, :deregister
+actions :add, :remove
 default_action :add
 
 attribute :cbk_name, kind_of: String, default: 'zookeeper'
