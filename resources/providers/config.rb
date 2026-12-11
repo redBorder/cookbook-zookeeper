@@ -57,6 +57,33 @@ action :add do
       action :create
     end
 
+    # zookeeper server ids: stable, reserved once per node (see libraries/myid.rb)
+    myid_file = "#{datadir}/myid"
+    current_id = ::File.exist?(myid_file) ? ::File.read(myid_file).strip.to_i : nil
+    legacy = hosts.each_with_index.map { |h, i| [h, i + 1] }.to_h
+    myids = Zookeeper::Myid.new(new_resource.knife_config)
+    if myids.available?
+      ids = myids.reservations
+      if hosts.include?(node.name)
+        own = myids.reserve(node.name, current_id, ids)
+        if own
+          ids[node.name] = own
+        else
+          Chef::Log.error("zookeeper: could not reserve a myid for #{node.name}")
+        end
+      end
+      # A host without a reservation yet (its first chef-client run is pending, or the cluster is
+      # being migrated) keeps its position in the list while no other node has reserved that id.
+      servers = hosts.map { |h| [h, ids[h] || (ids.values.include?(legacy[h]) ? nil : legacy[h])] }.select { |_, id| id }
+    else
+      Chef::Log.warn("zookeeper: #{new_resource.knife_config} not found, myid is the position in the hosts list")
+      servers = legacy.to_a
+    end
+    zk_index = hosts.include?(node.name) ? (servers.to_h[node.name] || 254) : 254
+    if current_id && current_id != 254 && current_id != zk_index
+      Chef::Log.warn("zookeeper: myid of #{node.name} changes from #{current_id} to #{zk_index}")
+    end
+
     template '/etc/zookeeper/zoo.cfg' do
       source 'zoo.cfg.erb'
       owner 'root'
@@ -64,7 +91,7 @@ action :add do
       mode '0644'
       cookbook cbk_name
       notifies :restart, 'service[zookeeper]'
-      variables(hosts: hosts, data_dir: datadir, port: port)
+      variables(servers: servers, data_dir: datadir, port: port)
     end
 
     template '/etc/zookeeper/logback.xml' do
@@ -86,9 +113,6 @@ action :add do
       variables(memory: memory, classpath: classpath, zoomain: zoomain, log4j: log4j, jvmflags: jvmflags, zoocfg: zoocfg)
       notifies :restart, 'service[zookeeper]'
     end
-
-    # getting zk index
-    zk_index = hosts.include?(node.name) ? hosts.index(node.name) + 1 : 254
 
     template "#{datadir}/myid" do
       source 'zookeeper_myid.erb'
