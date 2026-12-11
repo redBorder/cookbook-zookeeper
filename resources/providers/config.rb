@@ -76,7 +76,8 @@ action :add do
       # being migrated) keeps its position in the list while no other node has reserved that id.
       servers = hosts.map { |h| [h, ids[h] || (ids.values.include?(legacy[h]) ? nil : legacy[h])] }.select { |_, id| id }
     else
-      Chef::Log.warn("zookeeper: #{new_resource.knife_config} not found, myid is the position in the hosts list")
+      # e.g. the proxy, a standalone zookeeper without knife admin access
+      Chef::Log.warn("zookeeper: #{new_resource.knife_config} not found, myid is the position in the hosts list") if hosts.size > 1
       servers = legacy.to_a
     end
     zk_index = hosts.include?(node.name) ? (servers.to_h[node.name] || 254) : 254
