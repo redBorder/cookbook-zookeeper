@@ -1,88 +1,96 @@
-require 'json'
-require 'tempfile'
-require 'chef/mixin/shell_out'
+require 'chef/server_api'
 
 class Zookeeper
   # Stable zookeeper server ids (myid).
   #
   # The id used to be the position of the node in the sorted list of managers it could see. Two
   # managers joining at the same time both took the same id, and adding, removing or renaming a
-  # manager shifted the ids of the others. Now each node reserves its id once, atomically, as an
-  # item of the 'zookeeper_myids' data bag (item 'myid_<n>' => {'node': <node name>}): the Chef
-  # server refuses to create an item that already exists (409), so two nodes never get the same id.
+  # manager shifted the ids of the others. Now each node of an ensemble (more than one host)
+  # reserves its id once, atomically, as an item of the 'zookeeper_myids' data bag
+  # (item 'myid_<n>' => {'node': <node name>}): the Chef server refuses to create an item that
+  # already exists (409), so two nodes never get the same id. The requests use the node's own
+  # client, already authenticated in this chef-client run (managers are in the admins group).
   # Ids are never reused automatically: after removing a manager for good, free its id with
   # 'knife data bag delete zookeeper_myids myid_<n>'.
   class Myid
-    include Chef::Mixin::ShellOut
-
     BAG = 'zookeeper_myids'.freeze
     MAX_ID = 253 # 254 means "not a zookeeper server" in this cookbook
 
-    def initialize(knife_config)
-      @knife_config = knife_config
+    def initialize(api = Chef::ServerAPI.new(Chef::Config[:chef_server_url]))
+      @api = api
     end
 
-    # The knife admin configuration is needed to reserve ids; without it the legacy index is used.
-    def available?
-      ::File.exist?(@knife_config)
+    # { host => id } for the zoo.cfg of an ensemble, and the id of node_name in it (254 if none).
+    # A single host (standalone zookeeper: proxy, 1 node manager) keeps id 1 and calls nothing.
+    def servers(node_name, hosts, current_id)
+      legacy = hosts.each_with_index.map { |h, i| [h, i + 1] }.to_h
+      return [legacy.to_a, legacy[node_name] || 254] if hosts.size <= 1
+
+      ids = reservations
+      if hosts.include?(node_name)
+        own = reserve(node_name, current_id, ids, legacy)
+        own ? ids[node_name] = own : Chef::Log.error("zookeeper: could not reserve a myid for #{node_name}")
+      end
+      # A host without a reservation yet (its first chef-client run is pending, or the cluster is
+      # being migrated) keeps its position in the list while no other node has reserved that id.
+      list = hosts.map { |h| [h, ids[h] || (ids.values.include?(legacy[h]) ? nil : legacy[h])] }.select { |_, id| id }
+      [list, list.to_h[node_name] || 254]
     end
 
     # { node name => id } of every reservation.
     def reservations
-      out = knife_raw('GET', "/data/#{BAG}")
-      return {} unless out
-      JSON.parse(out).keys.each_with_object({}) do |item, ids|
+      items = get("data/#{BAG}") || {}
+      items.keys.each_with_object({}) do |item, ids|
         id = item[/\Amyid_(\d+)\z/, 1]
         next unless id
-        data = knife_raw('GET', "/data/#{BAG}/#{item}")
-        owner = data && JSON.parse(data)['node']
+        owner = (get("data/#{BAG}/#{item}") || {})['node']
         ids[owner] = id.to_i if owner && !ids.key?(owner)
       end
     end
 
     # The id of node_name: its reservation, or a new one. The current myid file value is tried first
-    # (an existing cluster keeps its ids), then the lowest free id.
-    def reserve(node_name, current_id, ids)
+    # (an existing cluster keeps its ids), then the lowest id that is neither reserved nor still
+    # used, by position, by a host of the list without a reservation.
+    def reserve(node_name, current_id, ids, legacy)
       return ids[node_name] if ids[node_name]
-      knife_raw('POST', '/data', 'name' => BAG) # 409 when the data bag already exists
-      taken = ids.values
+      create_bag
+      taken = ids.values + legacy.reject { |h, _| h == node_name || ids.key?(h) }.values
       candidates = []
-      candidates << current_id if current_id && current_id.between?(1, MAX_ID) && !taken.include?(current_id)
+      candidates << current_id if current_id && current_id.between?(1, MAX_ID) && !ids.values.include?(current_id)
       candidates += (1..MAX_ID).to_a - taken - candidates
       candidates.each do |id|
-        return id if create_item(id, node_name)
-        data = knife_raw('GET', "/data/#{BAG}/myid_#{id}")
-        return id if data && JSON.parse(data)['node'] == node_name
+        case create_item(id, node_name)
+        when :created then return id
+        when :conflict
+          return id if (get("data/#{BAG}/myid_#{id}") || {})['node'] == node_name
+        else return nil
+        end
       end
       nil
     end
 
     private
 
-    def create_item(id, node_name)
-      res = knife_raw('POST', "/data/#{BAG}", { 'id' => "myid_#{id}", 'node' => node_name }, true)
-      res == :created
+    def get(path)
+      @api.get(path)
+    rescue Net::HTTPClientException => e
+      raise unless e.response.code == '404'
+      nil
     end
 
-    # Body of the response, nil on error. With want_status, :created or :conflict/:error.
-    def knife_raw(method, path, body = nil, want_status = false)
-      file = nil
-      cmd = ['knife', 'raw', '-c', @knife_config, '-m', method]
-      if body
-        file = Tempfile.new('zk_myid')
-        file.write(body.to_json)
-        file.close
-        cmd += ['-i', file.path]
-      end
-      cmd << path
-      res = shell_out(*cmd, timeout: 60)
-      if want_status
-        return :created if res.exitstatus == 0
-        return (res.stdout + res.stderr).include?('409') ? :conflict : :error
-      end
-      res.exitstatus == 0 ? res.stdout : nil
-    ensure
-      file.unlink if file
+    def create_bag
+      @api.post('data', 'name' => BAG)
+    rescue Net::HTTPClientException => e
+      raise unless e.response.code == '409'
+    end
+
+    def create_item(id, node_name)
+      @api.post("data/#{BAG}", 'id' => "myid_#{id}", 'node' => node_name)
+      :created
+    rescue Net::HTTPClientException => e
+      return :conflict if e.response.code == '409'
+      Chef::Log.error("zookeeper: creating #{BAG}/myid_#{id}: #{e.message}")
+      :error
     end
   end
 end
