@@ -61,7 +61,7 @@ action :add do
     myid_file = "#{datadir}/myid"
     current_id = ::File.exist?(myid_file) ? ::File.read(myid_file).strip.to_i : nil
     begin
-      servers, zk_index = Zookeeper::Myid.new.servers(node.name, hosts, current_id)
+      servers, zk_index = Zookeeper::Myid.new.servers(node.name, hosts)
     rescue => e
       Chef::Log.error("zookeeper: myid reservation failed (#{e.message}), myid is the position in the hosts list")
       servers = hosts.each_with_index.map { |h, i| [h, i + 1] }

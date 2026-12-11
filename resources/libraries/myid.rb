@@ -22,13 +22,13 @@ class Zookeeper
 
     # { host => id } for the zoo.cfg of an ensemble, and the id of node_name in it (254 if none).
     # A single host (standalone zookeeper: proxy, 1 node manager) keeps id 1 and calls nothing.
-    def servers(node_name, hosts, current_id)
+    def servers(node_name, hosts)
       legacy = hosts.each_with_index.map { |h, i| [h, i + 1] }.to_h
       return [legacy.to_a, legacy[node_name] || 254] if hosts.size <= 1
 
       ids = reservations
       if hosts.include?(node_name)
-        own = reserve(node_name, current_id, ids, legacy)
+        own = reserve(node_name, ids, legacy)
         own ? ids[node_name] = own : Chef::Log.error("zookeeper: could not reserve a myid for #{node_name}")
       end
       # A host without a reservation yet (its first chef-client run is pending, or the cluster is
@@ -48,17 +48,14 @@ class Zookeeper
       end
     end
 
-    # The id of node_name: its reservation, or a new one. The current myid file value is tried first
-    # (an existing cluster keeps its ids), then the lowest id that is neither reserved nor still
-    # used, by position, by a host of the list without a reservation.
-    def reserve(node_name, current_id, ids, legacy)
+    # The id of node_name: its reservation, or the lowest id that is neither reserved nor still used,
+    # by position, by a host of the list without a reservation. An existing cluster keeps its ids:
+    # scripts/rb_migrate_zookeeper_myid.sh reserves them on the cookbook upgrade.
+    def reserve(node_name, ids, legacy)
       return ids[node_name] if ids[node_name]
       create_bag
       taken = ids.values + legacy.reject { |h, _| h == node_name || ids.key?(h) }.values
-      candidates = []
-      candidates << current_id if current_id && current_id.between?(1, MAX_ID) && !ids.values.include?(current_id)
-      candidates += (1..MAX_ID).to_a - taken - candidates
-      candidates.each do |id|
+      ((1..MAX_ID).to_a - taken).each do |id|
         case create_item(id, node_name)
         when :created then return id
         when :conflict
