@@ -4,18 +4,19 @@ class Zookeeper
   # The id used to be the position of the node in the sorted list of managers it could see. Two
   # managers joining at the same time both took the same id, and adding, removing or renaming a
   # manager shifted the ids of the others. Now each node of an ensemble (more than one host)
-  # reserves its id once in the 'zookeeper_myids' data bag (item 'myid_<n>' => {'node': <node name>}).
-  # The data bag is created by redborder-manager (rb_configure_leader.sh on install,
-  # rb_migrate_zookeeper_myid.sh on upgrade) and read like any other (data_bag, data_bag_item).
+  # reserves its id once as an item of the 'backend' data bag (created by rb_configure_leader.sh in
+  # every cluster): 'zookeeper_myid_<n>' => {'node': <node name>}. It is read like any other data
+  # bag (data_bag, data_bag_item).
   # The reservation uses Chef::DataBagItem#create, which only creates: the Chef server refuses an
   # item that already exists (409), so two nodes never get the same id. (knife data bag from file and
   # Chef::DataBagItem#save overwrite the item, so they cannot be used for this.)
   # Ids are never reused automatically: after removing a manager for good, free its id with
-  # 'knife data bag delete zookeeper_myids myid_<n>'.
+  # 'knife data bag delete backend zookeeper_myid_<n>'.
   class Myid
     include Chef::DSL::DataQuery
 
-    BAG = 'zookeeper_myids'.freeze
+    BAG = 'backend'.freeze
+    PREFIX = 'zookeeper_myid_'.freeze
     MAX_ID = 253 # 254 means "not a zookeeper server" in this cookbook
 
     # { host => id } for the zoo.cfg of an ensemble, and the id of node_name in it (254 if none).
@@ -44,7 +45,7 @@ class Zookeeper
         []
       end
       items.each_with_object({}) do |item, ids|
-        id = item[/\Amyid_(\d+)\z/, 1]
+        id = item[/\A#{PREFIX}(\d+)\z/, 1]
         next unless id
         owner = data_bag_item(BAG, item)['node']
         ids[owner] = id.to_i if owner && !ids.key?(owner)
@@ -61,7 +62,7 @@ class Zookeeper
         case create_item(id, node_name)
         when :created then return id
         when :conflict
-          return id if data_bag_item(BAG, "myid_#{id}")['node'] == node_name
+          return id if data_bag_item(BAG, "#{PREFIX}#{id}")['node'] == node_name
         else return nil
         end
       end
@@ -73,13 +74,12 @@ class Zookeeper
     def create_item(id, node_name)
       item = Chef::DataBagItem.new
       item.data_bag(BAG)
-      item.raw_data = { 'id' => "myid_#{id}", 'node' => node_name }
+      item.raw_data = { 'id' => "#{PREFIX}#{id}", 'node' => node_name }
       item.create
       :created
     rescue Net::HTTPClientException => e
       return :conflict if e.response.code == '409'
-      # 404: the data bag does not exist (see the comment of the class)
-      Chef::Log.error("zookeeper: creating #{BAG}/myid_#{id}: #{e.message}")
+      Chef::Log.error("zookeeper: creating #{BAG}/#{PREFIX}#{id}: #{e.message}")
       :error
     end
   end
