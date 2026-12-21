@@ -5,9 +5,10 @@ class Zookeeper
   # managers joining at the same time both took the same id, and adding, removing or renaming a
   # manager shifted the ids of the others. Now each node of an ensemble (more than one host)
   # reserves its id once in the 'zookeeper_myids' data bag (item 'myid_<n>' => {'node': <node name>}).
-  # The data bag is read like any other (data_bag, data_bag_item). The reservation uses
-  # Chef::DataBagItem#create, which only creates: the Chef server refuses an item that already
-  # exists (409), so two nodes never get the same id. (knife data bag from file and
+  # The data bag is created by redborder-manager (rb_configure_leader.sh on install,
+  # rb_migrate_zookeeper_myid.sh on upgrade) and read like any other (data_bag, data_bag_item).
+  # The reservation uses Chef::DataBagItem#create, which only creates: the Chef server refuses an
+  # item that already exists (409), so two nodes never get the same id. (knife data bag from file and
   # Chef::DataBagItem#save overwrite the item, so they cannot be used for this.)
   # Ids are never reused automatically: after removing a manager for good, free its id with
   # 'knife data bag delete zookeeper_myids myid_<n>'.
@@ -55,7 +56,6 @@ class Zookeeper
     # rb_migrate_zookeeper_myid.sh (redborder-manager) reserves them on the upgrade.
     def reserve(node_name, ids, legacy)
       return ids[node_name] if ids[node_name]
-      create_bag
       taken = ids.values + legacy.reject { |h, _| h == node_name || ids.key?(h) }.values
       ((1..MAX_ID).to_a - taken).each do |id|
         case create_item(id, node_name)
@@ -70,14 +70,6 @@ class Zookeeper
 
     private
 
-    def create_bag
-      bag = Chef::DataBag.new
-      bag.name(BAG)
-      bag.create
-    rescue Net::HTTPClientException => e
-      raise unless e.response.code == '409'
-    end
-
     def create_item(id, node_name)
       item = Chef::DataBagItem.new
       item.data_bag(BAG)
@@ -86,6 +78,7 @@ class Zookeeper
       :created
     rescue Net::HTTPClientException => e
       return :conflict if e.response.code == '409'
+      # 404: the data bag does not exist (see the comment of the class)
       Chef::Log.error("zookeeper: creating #{BAG}/myid_#{id}: #{e.message}")
       :error
     end
