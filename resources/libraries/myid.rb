@@ -52,7 +52,7 @@ class Zookeeper
 
     # The id of node_name: its reservation, or the lowest id that is neither reserved nor still used,
     # by position, by a host of the list without a reservation. An existing cluster keeps its ids:
-    # scripts/rb_migrate_zookeeper_myid.sh reserves them on the cookbook upgrade.
+    # rb_migrate_zookeeper_myid.sh (redborder-manager) reserves them on the upgrade.
     def reserve(node_name, ids, legacy)
       return ids[node_name] if ids[node_name]
       create_bag

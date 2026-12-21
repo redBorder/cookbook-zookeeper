@@ -38,8 +38,6 @@ case "$1" in
     if systemctl is-active --quiet opscode-erchef; then
       su - -s /bin/bash -c 'source /etc/profile && rvm gemset use default && env knife cookbook upload zookeeper'
     fi
-    # Keep the current zookeeper myid of this manager (reserved in the zookeeper_myids data bag)
-    /var/chef/cookbooks/zookeeper/scripts/rb_migrate_zookeeper_myid.sh || :
   ;;
 esac
 
