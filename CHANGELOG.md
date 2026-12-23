@@ -1,6 +1,15 @@
 cookbook-zookeeper CHANGELOG
 ===============
 
+## 2.0.0
+
+  - Miguel Negrón
+    - [8b84dde] Merge pull request #21 from redBorder/improvement/#27292_remove_consul
+  - manegron
+    - [8b84dde] Merge pull request #21 from redBorder/improvement/#27292_remove_consul
+    - [742d9db] Fix lint
+    - [66d5508] Remove consul dependencies
+
 ## 1.1.5
 
   - Miguel Negrón
