@@ -17,7 +17,7 @@ class Zookeeper
       servers = hosts.map { |host| [host, server_ids[host]] }
       missing = servers.select { |_host, id| id.nil? }.map(&:first)
       Chef::Log.warn("zookeeper: no server id for #{missing.join(', ')}, left out of zoo.cfg") unless missing.empty?
-      servers = servers.reject { |_host, id| id.nil? }.map { |host, id| [host, id.to_i] }.sort_by { |_host, id| id }
+      servers = servers.select { |_host, id| id }.map { |host, id| [host, id.to_i] }.sort_by { |_host, id| id }
 
       own = if hosts.include?(node.name)
               server_ids[node.name] && server_ids[node.name].to_i
