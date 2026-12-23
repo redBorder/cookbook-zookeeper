@@ -1,6 +1,15 @@
 cookbook-zookeeper CHANGELOG
 ===============
 
+## 2.1.0
+
+  - Miguel Negrón
+    - [6643186] Merge pull request #23 from redBorder/improvement/#27592_cluster_members
+  - manegron
+    - [6643186] Merge pull request #23 from redBorder/improvement/#27592_cluster_members
+    - [b8b85ce] Keep the pairs with a server id with select (cookstyle)
+    - [2fd4d83] Use cluster member ids for zookeeper server ids and myid
+
 ## 2.0.0
 
   - Miguel Negrón
