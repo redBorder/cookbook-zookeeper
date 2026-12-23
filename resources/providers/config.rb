@@ -1,6 +1,8 @@
 # Cookbook:: zookeeper
 # Provider:: config
 
+include Zookeeper::Servers
+
 action :add do
   begin
     cbk_name = new_resource.cbk_name
@@ -11,6 +13,8 @@ action :add do
     group = new_resource.group
     port = new_resource.port
     hosts = new_resource.hosts
+    server_ids = new_resource.server_ids.to_h
+    topology_degraded = new_resource.topology_degraded
     memory = new_resource.memory
     classpath = new_resource.classpath
     log4j = new_resource.log4j
@@ -57,6 +61,15 @@ action :add do
       action :create
     end
 
+    # Server id of each host and of this node (254: not a server)
+    servers, zk_index = zookeeper_servers(hosts, server_ids)
+    # With an incomplete topology, or without an id for this node, the ensemble is not changed
+    keep_ensemble = (topology_degraded || zk_index.nil?) && ::File.exist?('/etc/zookeeper/zoo.cfg') && ::File.exist?("#{datadir}/myid")
+    if keep_ensemble
+      Chef::Log.warn('zookeeper: incomplete cluster topology, zoo.cfg and myid are kept')
+    end
+    zk_index ||= 254
+
     template '/etc/zookeeper/zoo.cfg' do
       source 'zoo.cfg.erb'
       owner 'root'
@@ -64,7 +77,8 @@ action :add do
       mode '0644'
       cookbook cbk_name
       notifies :restart, 'service[zookeeper]'
-      variables(hosts: hosts, data_dir: datadir, port: port)
+      variables(servers: servers, data_dir: datadir, port: port)
+      not_if { keep_ensemble }
     end
 
     template '/etc/zookeeper/logback.xml' do
@@ -87,9 +101,6 @@ action :add do
       notifies :restart, 'service[zookeeper]'
     end
 
-    # getting zk index
-    zk_index = hosts.include?(node.name) ? hosts.index(node.name) + 1 : 254
-
     template "#{datadir}/myid" do
       source 'zookeeper_myid.erb'
       owner user
@@ -99,6 +110,7 @@ action :add do
       retries 2
       variables(zk_index: zk_index)
       notifies :restart, 'service[zookeeper]'
+      not_if { keep_ensemble }
       # notifies :run, "execute[force_chef_client_wakeup]", :delayed
     end
 

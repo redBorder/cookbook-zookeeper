@@ -10,6 +10,11 @@ attribute :user, kind_of: String, default: 'zookeeper'
 attribute :group, kind_of: String, default: 'zookeeper'
 attribute :datadir, kind_of: String, default: '/tmp/zookeeper'
 attribute :hosts, kind_of: Array, default: [node.name]
+# { host => server id } (member ids of the cluster, cookbook-rb-manager). Empty: the position of
+# the host in hosts, as before
+attribute :server_ids, kind_of: Hash, default: {}
+# The topology could not be read completely this run: zoo.cfg and myid are kept
+attribute :topology_degraded, kind_of: [TrueClass, FalseClass, NilClass], default: false
 attribute :port, kind_of: Integer, default: 2181
 attribute :memory, kind_of: Integer, default: 524288
 attribute :classpath, kind_of: String, default: ''
