@@ -1,6 +1,14 @@
 cookbook-zookeeper CHANGELOG
 ===============
 
+## 2.3.0
+
+  - Miguel Negrón
+    - [f2b387d] Merge pull request #25 from redBorder/improvement/zookeeper_restart_and_heap
+  - manegron
+    - [f2b387d] Merge pull request #25 from redBorder/improvement/zookeeper_restart_and_heap
+    - [3b974d2] Restart zookeeper when it dies and give it a heap from its memory
+
 ## 2.2.0
 
   - Miguel Negrón
