@@ -1,6 +1,14 @@
 cookbook-zookeeper CHANGELOG
 ===============
 
+## 2.2.0
+
+  - Miguel Negrón
+    - [b94588b] Merge pull request #24 from redBorder/improvement/zookeeper_datadir_var_lib
+  - manegron
+    - [b94588b] Merge pull request #24 from redBorder/improvement/zookeeper_datadir_var_lib
+    - [f4d5f52] Move the zookeeper data out of /tmp to /var/lib/zookeeper
+
 ## 2.1.0
 
   - Miguel Negrón
