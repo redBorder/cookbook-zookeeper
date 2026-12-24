@@ -8,7 +8,9 @@ attribute :cbk_name, kind_of: String, default: 'zookeeper'
 attribute :logdir, kind_of: String, default: '/var/log/zookeeper'
 attribute :user, kind_of: String, default: 'zookeeper'
 attribute :group, kind_of: String, default: 'zookeeper'
-attribute :datadir, kind_of: String, default: '/tmp/zookeeper'
+# /tmp is cleaned by systemd-tmpfiles (files untouched for 10 days): the data of the
+# installations that used /tmp/zookeeper is moved here by the :add action
+attribute :datadir, kind_of: String, default: '/var/lib/zookeeper'
 attribute :hosts, kind_of: Array, default: [node.name]
 # { host => server id } (member ids of the cluster, cookbook-rb-manager). Empty: the position of
 # the host in hosts, as before
