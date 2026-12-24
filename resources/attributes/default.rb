@@ -1,7 +1,7 @@
 default['zookeeper']['logdir'] = '/var/log/zookeeper'
 default['zookeeper']['user'] = 'zookeeper'
 default['zookeeper']['group'] = 'zookeeper'
-default['zookeeper']['datadir'] = '/tmp/zookeeper'
+default['zookeeper']['datadir'] = '/var/lib/zookeeper'
 default['zookeeper']['zk_hosts'] = [ node.name ]
 default['zookeeper']['managers'] = [ node.name ]
 default['zookeeper']['port'] = 2181
