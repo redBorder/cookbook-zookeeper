@@ -20,6 +20,11 @@ action :add do
     classpath = new_resource.classpath
     log4j = new_resource.log4j
     jvmflags = new_resource.jvmflags
+    # The unit only passes JVMFLAGS to java (MEMTOTAL is not used): with no jvmflags the JVM
+    # took 25% of the RAM as heap, over the MemoryHigh of zookeeper. The heap is 3/4 of the
+    # memory of zookeeper (room for the non heap memory), and an OOM makes zookeeper exit
+    # so systemd starts it again
+    jvmflags = "-Xms#{memory * 3 / 4}k -Xmx#{memory * 3 / 4}k -XX:+ExitOnOutOfMemoryError" if jvmflags.to_s.strip.empty?
     zoomain = new_resource.zoomain
     zoocfg = new_resource.zoocfg
 
@@ -31,6 +36,28 @@ action :add do
       command "/usr/sbin/useradd -r #{user}"
       ignore_failure true
       not_if "getent passwd #{user}"
+    end
+
+    execute 'zookeeper_daemon_reload' do
+      command 'systemctl daemon-reload'
+      action :nothing
+    end
+
+    # The unit of the package has no Restart: a zookeeper that died stayed stopped. java
+    # exits with 143 (128+SIGTERM) on a normal stop
+    directory '/etc/systemd/system/zookeeper.service.d' do
+      owner 'root'
+      group 'root'
+      mode '0755'
+    end
+
+    template '/etc/systemd/system/zookeeper.service.d/20-restart.conf' do
+      source 'zookeeper_restart.conf.erb'
+      owner 'root'
+      group 'root'
+      mode '0644'
+      cookbook cbk_name
+      notifies :run, 'execute[zookeeper_daemon_reload]', :immediately
     end
 
     service 'zookeeper' do
@@ -164,6 +191,16 @@ action :remove do
       service_name 'zookeeper'
       supports status: true, stop: true
       action [:disable, :stop]
+    end
+
+    file '/etc/systemd/system/zookeeper.service.d/20-restart.conf' do
+      action :delete
+      notifies :run, 'execute[zookeeper_daemon_reload_remove]', :immediately
+    end
+
+    execute 'zookeeper_daemon_reload_remove' do
+      command 'systemctl daemon-reload'
+      action :nothing
     end
 
     # dir_list = %w(datadir logdir /etc/zookeeper)
