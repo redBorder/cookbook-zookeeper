@@ -1,6 +1,13 @@
 cookbook-zookeeper CHANGELOG
 ===============
 
+## 2.3.1
+
+  - Miguel Negrón
+    - [18d9939] Merge pull request #26 from redBorder/feature/sbom
+  - manegron
+    - [18d9939] Generate the SBOM and the vulnerability report of each release
+
 ## 2.3.0
 
   - Miguel Negrón
