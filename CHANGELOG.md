@@ -1,6 +1,13 @@
 cookbook-zookeeper CHANGELOG
 ===============
 
+## 2.3.4
+
+  - Miguel Negrón
+    - [9ae3a25] Merge pull request #32 from redBorder/improvement/#28026_cookbook_sbom_deps
+  - manegron
+    - [d2a076e] Add the cookbook dependencies and the installed packages to the SBOM
+
 ## 2.3.3
 
   - Miguel Negrón
