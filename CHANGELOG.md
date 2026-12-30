@@ -1,6 +1,13 @@
 cookbook-zookeeper CHANGELOG
 ===============
 
+## 2.3.2
+
+  - Miguel Negrón
+    - [9d3c083] Merge pull request #27 from redBorder/improvement/#27985_pin_ci_tools
+  - manegron
+    - [d7ff9b5] Pin the CI tools and restrict the workflow token
+
 ## 2.3.1
 
   - Miguel Negrón
