@@ -1,6 +1,13 @@
 cookbook-zookeeper CHANGELOG
 ===============
 
+## 2.3.3
+
+  - Miguel Negrón
+    - [da07fde] Merge pull request #31 from redBorder/improvement/#28023_actions_node24
+  - manegron
+    - [b4fdb2b] Update the pinned actions to their Node 24 versions
+
 ## 2.3.2
 
   - Miguel Negrón
